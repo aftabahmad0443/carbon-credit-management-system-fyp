@@ -1,0 +1,42 @@
+{
+  "emission": {
+    "selected": "xgboost_emission_model.pkl",
+    "candidates": {
+      "random_forest_emission_model.pkl": {
+        "mae": 470.4498799771693,
+        "rmse": 709.9290899493878,
+        "r2": 0.9747033730324466
+      },
+      "xgboost_emission_model.pkl": {
+        "mae": 394.18404857177734,
+        "rmse": 631.0817796682018,
+        "r2": 0.9800104068271279
+      }
+    }
+  },
+  "fraud": {
+    "selected": "isolation_forest_fraud.pkl",
+    "evaluation_on_injected_outliers": {
+      "precision": 0.5742,
+      "recall": 1.0,
+      "f1": 0.7295,
+      "flagged": 418,
+      "injected_anomalies": 240
+    }
+  },
+  "risk": {
+    "selected": "xgboost_risk_model.pkl",
+    "candidates": {
+      "random_forest_risk_model.pkl": {
+        "mae": 4.772798260361003,
+        "rmse": 6.349212357992712,
+        "r2": 0.8822242200513322
+      },
+      "xgboost_risk_model.pkl": {
+        "mae": 4.320775942701474,
+        "rmse": 5.645217909278668,
+        "r2": 0.9068939923883987
+      }
+    }
+  }
+}

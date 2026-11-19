@@ -1,0 +1,71 @@
+# ---------------------------------------------------------------------------
+# Configurable demo-data profile for the FYP seed engine.
+#
+# Every knob here is read by scripts/seed_demo_data.py. Nothing is hardcoded in
+# the generator: change a value here (or override it on the command line) and
+# the generated dataset changes accordingly.
+#
+# The generator derives the *shape* of each record from the real database schema
+# and the real trained-model feature contracts. This file controls only the
+# volume, the scenario mix and the variation.
+# ---------------------------------------------------------------------------
+
+# Reproducibility: the same seed produces the same dataset (and therefore the
+# same stable demo emails/ids).
+random_seed: 20261009
+
+# How much data to create.
+users: 6                     # demo users (organizations)
+emission_records_per_user: 4 # historical activity submissions per user
+history_days: 120            # chronological window, ending today
+
+# Scenario mix: relative weights. They do not need to sum to 1; the generator
+# normalises them. Scenario meanings are documented in scripts/seed/profiles.py.
+scenarios:
+  normal: 0.30
+  improving: 0.25
+  increasing: 0.20
+  anomalous: 0.15
+  unusual_valid: 0.05
+  incomplete: 0.05
+
+# Optional / nullable field handling. Some database columns are optional; the
+# generator populates them on this fraction of records so both populated and
+# missing values are exercised. Never applied to required fields.
+optional_field_frequency: 0.7
+
+# Relative noise applied to numeric features (fraction of the training std).
+# Higher = more spread; 0 = exactly the training mean.
+data_variation: 0.35
+
+# Include the edge-case fixtures (missing optional data, domain-boundary values,
+# insufficient history). Negative/invalid inputs are ALWAYS separate tests and
+# are never written into the demo dataset.
+include_edge_cases: true
+# Blockchain: when false (the default) the seed run performs NO on-chain
+# transactions. Set true only against a local Hardhat node you control.
+blockchain_enabled: false
+
+# Distinct organization profiles (industry / size / location) so different
+# organization types are represented. Values must be valid for the models; the
+# generator validates each against the live vocabularies.
+organization_profiles:
+  - {industry_type: manufacturing, organization_size: medium, location: Punjab,    base_renewable: 12.0}
+  - {industry_type: agriculture,   organization_size: small,  location: Sindh,     base_renewable: 30.0}
+  - {industry_type: logistics,     organization_size: large,  location: KPK,       base_renewable: 8.0}
+  - {industry_type: energy,        organization_size: large,  location: Islamabad, base_renewable: 45.0}
+  - {industry_type: textiles,      organization_size: medium, location: Punjab,    base_renewable: 20.0}
+  - {industry_type: food_processing, organization_size: small, location: Balochistan, base_renewable: 25.0}
+
+# Stable prefix for demo account emails so re-runs are idempotent (no random
+# addresses that change every run).
+demo_email_prefix: demo.qa
+demo_email_domain: example.com
+
+# Cleanup is opt-in and is restricted to records proven to belong to the
+# generator (identified by the seed manifest).
+allow_cleanup: false
+
+# Deterministic edge-case probes derived from the approved band boundaries.
+# These are used by the business-rule tests, not written as model output.
+band_boundaries: [0, 30, 31, 50, 51, 70, 71, 100]

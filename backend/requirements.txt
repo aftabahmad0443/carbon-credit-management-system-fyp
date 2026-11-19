@@ -1,0 +1,57 @@
+# --- AI/ML models (emission prediction, fraud detection, risk scoring) ---
+# joblib loads the pre-fitted scikit-learn Pipelines; pandas builds the single-row
+# inference frame; scikit-learn/xgboost provide the estimators; numpy backs the
+# numeric feature engineering in app/services/ai/features.py.
+#
+# NOTE: these pins describe the versions the artifacts were trained with. They are
+# intentionally not upgraded here because the existing environment already loads
+# and predicts correctly; install with `pip install -r requirements.txt` and only
+# loosen a pin if a resolver conflict is reported.
+joblib==1.4.2
+pandas==2.2.3
+scikit-learn==1.5.2
+xgboost==2.1.1
+matplotlib==3.9.2
+reportlab==4.2.5
+web3==7.4.0
+# ---------------------------------------------------------------------------
+annotated-doc==0.0.5
+annotated-types==0.8.0
+anyio==4.15.1
+certifi==2026.7.22
+cffi==2.1.1
+click==8.5.0
+cryptography==50.0.1
+deprecation==2.1.0
+dnspython==2.8.0
+email-validator==2.3.0
+fastapi==0.141.1
+h11==0.16.0
+h2==4.4.1
+hpack==4.2.0
+httpcore==1.0.9
+httpx==0.28.1
+hyperframe==6.1.0
+idna==3.19
+multidict==6.8.0
+packaging==26.3
+postgrest==2.31.0
+propcache==0.5.2
+pycparser==3.0
+pydantic==2.13.5
+pydantic_core==2.46.5
+PyJWT==2.13.0
+pytest==8.4.2
+python-dotenv==1.2.3
+realtime==2.31.0
+starlette==1.6.0
+storage3==2.31.0
+StrEnum==0.4.15
+supabase-auth==2.31.0
+supabase-functions==2.31.0
+supabase==2.31.0
+typing-inspection==0.4.4
+typing_extensions==4.16.0
+uvicorn==0.52.4
+websockets==15.0.1
+yarl==1.24.5
