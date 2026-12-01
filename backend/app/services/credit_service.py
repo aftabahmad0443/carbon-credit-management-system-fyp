@@ -11,6 +11,7 @@ from datetime import datetime, timedelta, timezone
 from app.services import blockchain_service as chain
 
 REWARD_CREDITS = 50.0
+CHALLENGE_REWARD = 15.0
 GRACE_DAYS = 45
 GRACE_PENALTY = 25.0
 CRITICAL_PENALTY = 50.0
@@ -71,8 +72,8 @@ def apply_risk_outcome(sb, uid: str, band: str, score: float, *, expected_band: 
     """Execute the approved action for a risk band, idempotently.
 
     Idempotency is checked against the table the band actually writes to:
-      * Excellent / Dangerous / Critical -> ``credit_transactions``
-      * Alert                            -> ``challenges``
+    - Excellent / Dangerous / Critical -> ``credit_transactions``
+    - Alert                            -> ``challenges``
     Checking only ``credit_transactions`` (the previous behaviour) let a repeated
     Alert band create a second, duplicate set of challenges.
 
@@ -123,6 +124,52 @@ def apply_risk_outcome(sb, uid: str, band: str, score: float, *, expected_band: 
     return {"action": "penalty", "credits": CRITICAL_PENALTY, "tx_hash": txh, "note": note}
 
 
+def complete_challenge(sb, uid: str, challenge_id: str) -> dict:
+    """Mark an open challenge as done and reward carbon credits (on-chain + ledger)."""
+    existing = (
+        sb.table("challenges")
+        .select("*")
+        .eq("id", challenge_id)
+        .eq("user_id", uid)
+        .limit(1)
+        .execute()
+    )
+    if not existing.data:
+        raise LookupError("No challenge of yours with that id")
+
+    challenge = existing.data[0]
+    if challenge.get("status") == "done":
+        raise ValueError("Challenge is already completed")
+
+    updated = (
+        sb.table("challenges")
+        .update({"status": "done"})
+        .eq("id", challenge_id)
+        .eq("user_id", uid)
+        .execute()
+    )
+    row = updated.data[0] if updated.data else {**challenge, "status": "done"}
+
+    record_ref = f"challenge:{challenge_id}:{uid}"
+    txh, note = _chain(sb, uid, chain.mint_credits, CHALLENGE_REWARD, record_ref)
+    _log(
+        sb,
+        uid,
+        "reward",
+        CHALLENGE_REWARD,
+        "Alert",
+        txh,
+        f"Challenge completed: {challenge.get('title', 'Behavior Challenge')} ({note})",
+    )
+
+    return {
+        "challenge": row,
+        "reward_credits": CHALLENGE_REWARD,
+        "tx_hash": txh,
+        "note": note,
+    }
+
+
 def resolve_grace(sb, uid: str, improved: bool) -> dict:
     r = sb.table("grace_periods").select("*").eq("user_id", uid).eq("status", "active").order("created_at", desc=True).limit(1).execute()
     if not r.data:
@@ -140,6 +187,8 @@ def resolve_grace(sb, uid: str, improved: bool) -> dict:
     txh, note = _chain(sb, uid, chain.resolve_grace, False)
     _log(sb, uid, "penalty", g["penalty"], "Dangerous", txh, f"Grace ended, penalty auto-enforced ({note})")
     return {"resolved": True, "outcome": "enforced", "penalty": g["penalty"]}
+
+
 def retire_credits(sb, uid: str, amount: float, reason: str = "") -> tuple[str | None, str]:
     """Retire (offset) credits: burn on-chain when possible and always write an
     off-chain ledger row so the retirement is permanent and auditable."""
@@ -263,10 +312,10 @@ def issue_credits(sb, uid: str, amount: float | None = None) -> dict:
     """Controlled prototype credit issuance.
 
     Guard rails (an AI estimate is not a verified credit):
-      * the user must have a linked wallet,
-      * the latest risk assessment must be in an issuable band (Excellent),
-      * issuance is blocked while an unresolved fraud anomaly is on record,
-      * the on-chain mint must confirm before the ledger row is written.
+    - the user must have a linked wallet,
+    - the latest risk assessment must be in an issuable band (Excellent),
+    - issuance is blocked while an unresolved fraud anomaly is on record,
+    - the on-chain mint must confirm before the ledger row is written.
     """
     state = eligibility(sb, uid)
     if not state["eligible"]:

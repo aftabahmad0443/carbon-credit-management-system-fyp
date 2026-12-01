@@ -1,27 +1,11 @@
-"""Request/response schemas for the emission, fraud and risk-score endpoints.
-
-Field names mirror the exact columns each model was trained on
-(``ai/training/train_models.py`` and the three notebooks) so a payload can be fed
-straight into the saved scikit-learn Pipeline without remapping.
-
-Validation rules here are intentionally stricter than the models' own tolerance:
-a trained ``OneHotEncoder(handle_unknown="ignore")`` silently turns an unknown
-category into an all-zero vector, and a scaler happily accepts nonsense numbers.
-Left unchecked that produces a confident-looking prediction from meaningless
-input, so the categorical vocabularies and numeric ranges are pinned to the
-training data (``ai/datasets/generate_datasets.py``).
-
-Unknown fields are rejected (``extra="forbid"``) so a typo cannot be dropped
-silently and change the meaning of a request.
-"""
+"""Request/response schemas for the emission, fraud and risk-score endpoints."""
 
 from __future__ import annotations
 
-from typing import Annotated, Literal, Optional
+from typing import Annotated, Any, Literal, Optional
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
-# Vocabularies from ai/datasets/generate_datasets.py - the data the models saw.
 _INDUSTRIES = (
     "manufacturing",
     "agriculture",
@@ -36,24 +20,15 @@ _TRENDS = ("decreasing", "stable", "increasing")
 
 
 def _normalise(allowed: tuple[str, ...], label: str):
-    """Case/whitespace-insensitive validator against a fixed vocabulary.
-
-    The trained models encode these columns with ``OneHotEncoder``; an unseen
-    spelling would silently become an all-zero category and yield a confident but
-    meaningless prediction. Normalising here keeps the frontend's free-text
-    inputs usable while still rejecting genuinely unknown values.
-    """
+    """Case/whitespace-insensitive validator against a fixed vocabulary."""
 
     def validate(value):
         if isinstance(value, str):
             text = value.strip()
             lowered = text.lower()
             for allowed_value in allowed:
-                if lowered == allowed_value:
+                if lowered == allowed_value or lowered.replace(" ", "_") == allowed_value:
                     return allowed_value
-            # Accept display casing such as "Punjab" / "Food Processing".
-            if lowered.replace(" ", "_") == allowed_value:
-                return allowed_value
             raise ValueError(f"Unknown {label} '{value}'. Allowed values: {', '.join(allowed)}")
         raise ValueError(f"{label} must be a string")
 
@@ -65,7 +40,6 @@ OrganizationSize = Annotated[Literal[_SIZES], BeforeValidator(_normalise(_SIZES,
 Location = Annotated[Literal[_LOCATIONS], BeforeValidator(_normalise(_LOCATIONS, "location"))]
 EmissionTrend = Annotated[Literal[_TRENDS], BeforeValidator(_normalise(_TRENDS, "emission_trend"))]
 
-# The training data spans 2018-2026; allow a generous margin either side.
 YEAR_MIN, YEAR_MAX = 2000, 2100
 
 
@@ -75,9 +49,6 @@ class _StrictModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
-# ---------------------------------------------------------------------------
-# Emission Prediction Model (ai/training/train_models.py -> train_emission)
-# ---------------------------------------------------------------------------
 class EmissionPredictionRequest(_StrictModel):
     industry_type: IndustryType
     organization_size: OrganizationSize
@@ -94,6 +65,8 @@ class EmissionPredictionRequest(_StrictModel):
 
 class EmissionPredictionResponse(BaseModel):
     predicted_emissions: float
+    raw_model_output: Optional[float] = None
+    clamped_non_negative: Optional[bool] = None
     unit: str
     model_used: str
     model_type: str
@@ -101,9 +74,6 @@ class EmissionPredictionResponse(BaseModel):
     inference_ms: float
 
 
-# ---------------------------------------------------------------------------
-# Fraud Detection / Anomaly Model (-> train_fraud)
-# ---------------------------------------------------------------------------
 class FraudCheckRequest(_StrictModel):
     predicted_emissions: float = Field(ge=0)
     reported_emissions: float = Field(ge=0)
@@ -115,6 +85,9 @@ class FraudCheckRequest(_StrictModel):
 
 class FraudCheckResponse(BaseModel):
     is_anomaly: bool
+    statistical_anomaly: Optional[bool] = None
+    double_counting_detected: Optional[bool] = None
+    double_counting_reason: Optional[str] = None
     anomaly_score: float
     emission_difference: float
     absolute_emission_difference: float
@@ -127,9 +100,6 @@ class FraudCheckResponse(BaseModel):
     inference_ms: float
 
 
-# ---------------------------------------------------------------------------
-# Human Behavior Change & Emission Risk Scoring Model (-> train_risk)
-# ---------------------------------------------------------------------------
 class RiskScoreRequest(_StrictModel):
     industry_type: IndustryType
     organization_size: OrganizationSize
@@ -140,7 +110,6 @@ class RiskScoreRequest(_StrictModel):
     renewable_energy_percentage: float = Field(ge=0, le=100)
     predicted_emissions: float = Field(ge=0)
     fraud_flag: int = Field(ge=0, le=1)
-    # IsolationForest decision_function values are small and can be negative.
     anomaly_score: float = Field(ge=-1.0, le=1.0)
     challenge_completion_rate: float = Field(ge=0, le=100)
     behavior_score: float = Field(ge=0, le=100)
@@ -150,7 +119,7 @@ class RiskScoreRequest(_StrictModel):
 
 class RiskScoreResponse(BaseModel):
     risk_score: float
-    band: str  # Excellent | Alert | Dangerous | Critical
+    band: str
     decision: str
     reward_credits: Optional[float] = None
     penalty_credits: Optional[float] = None
@@ -159,3 +128,4 @@ class RiskScoreResponse(BaseModel):
     model_type: str
     scored_at: str
     inference_ms: float
+    shap_explainability: Optional[dict[str, Any]] = None

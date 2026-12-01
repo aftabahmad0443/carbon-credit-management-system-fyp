@@ -90,18 +90,13 @@ def resolve_grace(data: GraceIn, u: CurrentUser = Depends(get_current_user)) -> 
 
 @router.post("/challenges/{challenge_id}/complete")
 def complete_challenge(challenge_id: str, u: CurrentUser = Depends(get_current_user)) -> dict:
-    response = (
-        u.supabase.table("challenges")
-        .update({"status": "done"})
-        .eq("id", challenge_id)
-        .eq("user_id", u.id)
-        .execute()
-    )
-    # The update is scoped to this user. When it matched nothing, the challenge
-    # does not exist for this caller: report 404 instead of a false success.
-    if not response.data:
-        raise ApiError(404, "challenge_not_found", "No open challenge of yours with that id")
-    return ok(response.data[0], "Challenge completed")
+    try:
+        result = cs.complete_challenge(u.supabase, u.id, challenge_id)
+    except LookupError as exc:
+        raise ApiError(404, "challenge_not_found", str(exc)) from exc
+    except ValueError as exc:
+        raise ApiError(409, "challenge_already_done", str(exc)) from exc
+    return ok(result, f"Challenge completed! {result['reward_credits']} credits awarded.")
 
 
 # ---- Marketplace (buy / sell credits) -------------------------------------

@@ -21,6 +21,7 @@ from app.schemas.emission_schema import (
     FraudCheckRequest,
     RiskScoreRequest,
 )
+from app.services.ai.fraud_detection_service import FraudDetectionService
 from app.services.ai.model_loader import ModelLoadError, ModelNotLoaded
 from app.services.ai.model_manager import get_model_manager
 
@@ -48,10 +49,10 @@ def _save(user: CurrentUser, kind: str, payload: dict, result: dict) -> dict | N
         return None
 
 
-def _run(fn, payload: dict) -> dict:
+def _run(fn, *args, **kwargs) -> dict:
     """Run an AI service, mapping failures onto precise HTTP statuses."""
     try:
-        return fn(payload)
+        return fn(*args, **kwargs)
     except ModelNotLoaded as exc:
         # Artifact missing -> operator action required, not the caller's fault.
         raise ApiError(503, "model_not_loaded", str(exc)) from exc
@@ -80,12 +81,21 @@ def fraud_check(
     data: FraudCheckRequest,
     current_user: CurrentUser = Depends(get_current_user),
 ) -> dict:
-    """Model 2 - Fraud & Anomaly Detection (unsupervised Isolation Forest).
-
-    The result is a statistical anomaly signal, not proof of fraud.
-    """
+    """Model 2 - Fraud, Anomaly & Double-Counting Detection."""
     payload = data.model_dump()
-    result = _run(get_model_manager().detect_fraud, payload)
+    prior_records = (
+        current_user.supabase.table("emission_records")
+        .select("id,input,created_at")
+        .eq("user_id", current_user.id)
+        .eq("kind", "fraud")
+        .order("created_at", desc=True)
+        .limit(50)
+        .execute()
+        .data
+        or []
+    )
+    fraud_service = FraudDetectionService()
+    result = _run(fraud_service.check, payload, prior_records=prior_records)
     record = _save(current_user, "fraud", payload, result)
     if record and record.get("id"):
         result["record_id"] = record["id"]
@@ -97,7 +107,7 @@ def risk_score(
     data: RiskScoreRequest,
     current_user: CurrentUser = Depends(get_current_user),
 ) -> dict:
-    """Model 3 - Human Behavior Change & Emission Risk Scoring.
+    """Model 3 - Human Behavior Change & Emission Risk Scoring (with SHAP).
 
     Applies the proposal's reward/penalty bands on top of the model's output
     (0-30 Excellent, 31-50 Alert, 51-70 Dangerous, 71-100 Critical) in the

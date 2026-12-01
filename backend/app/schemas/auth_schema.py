@@ -1,19 +1,22 @@
-"""Pydantic models for authentication and user profile requests.
-
-The previously defined request models are preserved and extended with the
-validation the original definitions were missing (real email check, password
-rules, field length limits).
-"""
+"""Pydantic models for authentication and company profile requests."""
 
 from __future__ import annotations
-from typing import Any, Optional
+
+from typing import Optional
+
 from pydantic import BaseModel, EmailStr, Field, field_validator
+
 MIN_PASSWORD_LENGTH = 8
+
+
 class SendOTPRequest(BaseModel):
     email: EmailStr
+
+
 class VerifyOTPRequest(BaseModel):
     email: EmailStr
     token: str = Field(min_length=4, max_length=12)
+
 
 class CompleteProfileRequest(BaseModel):
     full_name: str = Field(min_length=1, max_length=120)
@@ -27,32 +30,44 @@ class CompleteProfileRequest(BaseModel):
     def password_strength(cls, value: str) -> str:
         return validate_password(value)
 
+
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
 
+
 class SignupModel(BaseModel):
-    """Registration request (existing endpoint: POST /auth/signup)."""
+    """Company & representative registration request (POST /auth/signup)."""
 
     email: EmailStr
     password: str = Field(min_length=MIN_PASSWORD_LENGTH, max_length=128)
     full_name: str = Field(default="", max_length=120)
+    organization: str = Field(default="", max_length=160)
+    registration_number: str = Field(default="", max_length=80)
+    industry_type: str = Field(default="manufacturing", max_length=60)
+    organization_size: str = Field(default="medium", max_length=40)
+    province: str = Field(default="punjab", max_length=80)
+    district: str = Field(default="", max_length=80)
+    phone: str = Field(default="", max_length=32)
 
     @field_validator("password")
     @classmethod
     def password_strength(cls, value: str) -> str:
         return validate_password(value)
 
+
 class LoginModel(BaseModel):
-    """Login request (existing endpoint: POST /auth/login)."""
+    """Login request (POST /auth/login)."""
 
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
+
 
 class RefreshModel(BaseModel):
     """Optional body form of a refresh request; the cookie is used when absent."""
 
     refresh_token: Optional[str] = Field(default=None, max_length=4096)
+
 
 class UpdateProfileModel(BaseModel):
     full_name: Optional[str] = Field(default=None, min_length=1, max_length=120)
@@ -60,6 +75,10 @@ class UpdateProfileModel(BaseModel):
     district: Optional[str] = Field(default=None, max_length=80)
     province: Optional[str] = Field(default=None, max_length=80)
     organization: Optional[str] = Field(default=None, max_length=160)
+    registration_number: Optional[str] = Field(default=None, max_length=80)
+    industry_type: Optional[str] = Field(default=None, max_length=60)
+    organization_size: Optional[str] = Field(default=None, max_length=40)
+
 
 class ChangePasswordModel(BaseModel):
     current_password: str = Field(min_length=1, max_length=128)

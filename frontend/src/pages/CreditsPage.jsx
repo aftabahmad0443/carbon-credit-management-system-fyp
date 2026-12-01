@@ -26,8 +26,9 @@ export default function CreditsPage() {
 
   const act = async (fn, okText) => {
     try {
-      await fn()
-      setMsg({ type: 'success', text: okText })
+      const res = await fn()
+      const customText = typeof okText === 'function' ? okText(res) : okText
+      setMsg({ type: 'success', text: customText })
       await load()
     } catch (e) {
       setMsg({ type: 'error', text: e instanceof ApiError ? e.message : 'Action failed' })
@@ -52,12 +53,16 @@ export default function CreditsPage() {
           <Card><CardContent>
             <Typography color="text.secondary">Carbon credit balance</Typography>
             <Typography variant="h3" color="primary">{data.balance.toFixed(2)}</Typography>
-            <Typography variant="caption">CCR (ERC-20)</Typography>
+            <Typography variant="caption">
+              CCR (ERC-20){data.on_chain_balance != null ? ` • On-chain: ${data.on_chain_balance.toFixed(2)}` : ''}
+            </Typography>
           </CardContent></Card>
         </Grid>
         <Grid item xs={12} md={8}>
           <Card><CardContent>
-            <Typography variant="h6" gutterBottom>Blockchain wallet (Ethereum testnet)</Typography>
+            <Typography variant="h6" gutterBottom>
+              Blockchain wallet ({data.blockchain?.network || 'Ethereum testnet'})
+            </Typography>
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
               <TextField size="small" fullWidth label="Wallet address (0x…)" value={wallet} onChange={(e) => setWallet(e.target.value)} />
               <Button variant="contained" onClick={() => act(() => api.linkWallet(wallet), 'Wallet linked')}>Link</Button>
@@ -70,7 +75,7 @@ export default function CreditsPage() {
       {graceActive && (
         <Alert severity="warning" action={
           <Stack direction="row" spacing={1}>
-            <Button size="small" onClick={() => act(() => api.resolveGrace(true), 'Grace resolved')}>Score improved</Button>
+            <Button size="small" onClick={() => act(() => api.resolveGrace(true), 'Grace resolved: penalty cancelled')}>Score improved</Button>
             <Button size="small" onClick={() => act(() => api.resolveGrace(false), 'Grace checked')}>Enforce</Button>
           </Stack>
         }>
@@ -79,13 +84,27 @@ export default function CreditsPage() {
       )}
 
       <Card><CardContent>
-        <Typography variant="h6" gutterBottom>Improvement challenges</Typography>
+        <Typography variant="h6" gutterBottom>Improvement challenges (+15 CCR reward each)</Typography>
         {data.challenges.length === 0 && <Typography color="text.secondary">No challenges yet (issued for the Alert band).</Typography>}
         {data.challenges.map((c) => (
-          <Stack key={c.id} direction="row" justifyContent="space-between" alignItems="center" sx={{ py: 0.5 }}>
+          <Stack key={c.id} direction="row" justifyContent="space-between" alignItems="center" sx={{ py: 0.75 }}>
             <Box><strong>{c.title}</strong> — {c.description}</Box>
-            {c.status === 'done' ? <Chip label="Done" color="success" size="small" />
-              : <Button size="small" onClick={() => act(() => api.completeChallenge(c.id), 'Challenge completed')}>Mark done</Button>}
+            {c.status === 'done'
+              ? <Chip label="Done (+15 CCR)" color="success" size="small" />
+              : (
+                <Button
+                  size="small"
+                  variant="outlined"
+                  onClick={() =>
+                    act(
+                      () => api.completeChallenge(c.id),
+                      (r) => `Challenge completed! +${r?.reward_credits ?? 15} CCR awarded (${r?.note || 'recorded'}).`
+                    )
+                  }
+                >
+                  Mark done (+15 CCR)
+                </Button>
+              )}
           </Stack>
         ))}
       </CardContent></Card>

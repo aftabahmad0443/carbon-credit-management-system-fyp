@@ -1,15 +1,12 @@
-"""Authentication endpoints.
-
-Existing contract preserved: ``POST /auth/signup`` and ``POST /auth/login``
-still accept ``{"email": ..., "password": ...}``. Responses now use the shared
-``{"success": true, "data": ...}`` envelope and additionally set HttpOnly
-session cookies, while the access token is still returned for header clients.
-"""
+"""Authentication & company registration endpoints."""
 
 from __future__ import annotations
+
 import logging
 from typing import Optional
+
 from fastapi import APIRouter, Depends, Header, Request, Response
+
 from app.core.config import Settings, get_settings
 from app.core.errors import ApiError
 from app.core.responses import ok
@@ -18,6 +15,7 @@ from app.core.sessions import clear_session_cookies, set_session_cookies
 from app.dependencies import CurrentUser, get_current_user
 from app.schemas.auth_schema import LoginModel, RefreshModel, SignupModel
 from app.services import auth_service
+
 logger = logging.getLogger("carbon.auth.api")
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
@@ -46,20 +44,30 @@ def _issue_session(response: Response, settings: Settings, session: dict) -> dic
         "needs_email_confirmation": False,
     }
 
+
 @router.post("/signup")
 def signup(
     data: SignupModel, response: Response, settings: Settings = Depends(get_settings)
 ) -> dict:
-    session = auth_service.signup_user(
-        data.email, data.password, {"full_name": data.full_name} if data.full_name else None
-    )
+    metadata = {
+        "full_name": data.full_name,
+        "organization": data.organization,
+        "registration_number": data.registration_number,
+        "industry_type": data.industry_type,
+        "organization_size": data.organization_size,
+        "province": data.province,
+        "district": data.district,
+        "phone": data.phone,
+    }
+    session = auth_service.signup_user(data.email, data.password, metadata)
     payload = _issue_session(response, settings, session)
     message = (
-        "Account created. Check your email to confirm your address before signing in."
+        "Company account created. Check your email to confirm your address before signing in."
         if payload["needs_email_confirmation"]
-        else "Account created"
+        else "Company registered successfully"
     )
     return ok(payload, message=message)
+
 
 @router.post("/login")
 def login(
@@ -68,6 +76,7 @@ def login(
     session = auth_service.login_user(data.email, data.password)
     payload = _issue_session(response, settings, session)
     return ok(payload, message="Signed in successfully")
+
 
 @router.post("/refresh")
 def refresh(
@@ -89,6 +98,7 @@ def refresh(
     result = _issue_session(response, settings, session)
     return ok(result, message="Session refreshed")
 
+
 @router.post("/logout")
 def logout(
     request: Request,
@@ -108,6 +118,7 @@ def logout(
             auth_service.revoke_session(str(payload.get("sat", "")))
     clear_session_cookies(response, settings)
     return ok({"signed_out": True}, message="Signed out")
+
 
 @router.get("/me")
 def me(current_user: CurrentUser = Depends(get_current_user)) -> dict:
