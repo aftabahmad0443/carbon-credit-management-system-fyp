@@ -1,0 +1,53 @@
+node_modules
+.venv
+venv/
+__pycache__/
+*.pyc
+.env
+.env.local
+.pytest_cache/
+.fyp-verify-account.txt
+*.log
+dist/
+build/
+# Local runtime output
+backend/server_out.txt
+backend/server_err.txt
+frontend/vite_out.txt
+frontend/vite_err.txt
+
+# Demo seed state (generated at run time; identifies demo rows for cleanup)
+backend/scripts/seed_manifest.json
+
+# Bundled local SQLite store and test throwaway DBs
+backend/local.db
+backend/*.db
+
+# Dev-stack runtime (start-dev.ps1 / stop-dev.ps1)
+.dev-logs/
+
+# Virtual environments
+backend/.venv/
+backend/.venv311/
+.venv*/
+venv*/
+**/site-packages/
+
+# Dependencies
+node_modules/
+frontend/node_modules/
+frontend/dist/
+
+# Bari AI / model files
+ai/*.zip
+*.pt
+*.pkl
+*.h5
+*.joblib
+*.onnx
+
+# Local files
+.dev-logs/
+.vscode/
+.env
+.fyp-verify-account.txt

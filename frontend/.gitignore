@@ -1,0 +1,46 @@
+node_modules
+dist
+.env
+.env.local
+*.log
+# Big AI / model files
+ai/*.zip
+ai/datasets/
+*.pt
+*.pkl
+*.h5
+*.joblib
+*.onnx
+*.csv.gz
+
+# Local logs aur editor files
+.dev-logs/
+.vscode/
+
+# Frontend dependencies
+frontend/node_modules/
+frontend/dist/
+# Virtual environments (kisi bhi naam ke)
+.venv*/
+venv*/
+env/
+**/site-packages/
+
+# Dependencies
+node_modules/
+frontend/node_modules/
+frontend/dist/
+
+# Bari AI / model files
+ai/*.zip
+*.pt
+*.pkl
+*.h5
+*.joblib
+*.onnx
+
+# Local files
+.dev-logs/
+.vscode/
+.env
+.fyp-verify-account.txt
